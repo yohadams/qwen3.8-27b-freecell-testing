@@ -312,9 +312,9 @@ All via `OscillatorNode` + per-channel `GainNode`. Envelope: attack 2ms, release
 - (If a stakeholder later demands the exact 1070 table, swap the deal generator; the rest of the app is unaffected because it consumes cards, not their permutation.)
 
 > **Reference spot-check** (expected by our mulberry32(1) — the implementing AI must log this and keep it consistent across tasks):
-> - gameId 1 → first card: (record in code comment)
-> - gameId 2 → first card: (record)
-> - gameId 3 → first card: (record)
+> - gameId 1 → first card: **H-Q** (rank 12)
+> - gameId 2 → first card: **S-7** (rank 7)
+> - gameId 3 → first card: **H-3** (rank 3)
 > (Exact values are produced during build and documented here for regression.)
 
 ---
@@ -361,10 +361,10 @@ No other artifacts required.
 |---|------|--------|---------------------|-------------------|
 | T01 | HTML skeleton + viewport meta + `<main>` + section anchors + noscript | Done | File opens in browser, 404-free, empty board visible, mobile meta present, noscript fallback message shows. | HTML validated (well-formed, no unclosed tags); viewport fit=cover meta present; 4 free + 4 foundation slots + 8 column slots render evenly; noscript fallback present. |
 | T02 | CSS tokens (`:root` + `[data-theme=dark|light]` overrides) + reset + typography | Done | Toggling `data-theme` on `<html>` changes bg/accent visibly; text uses system stack; no reset conflicts. | All 14 §7.1 tokens defined in `:root` (dark default); `[data-theme="dark"]` + `[data-theme="light"]` overrides present; body uses `var(--felt)`/`var(--ink)`; system font stack; no missing tokens. |
-| T03 | App shell layout: header (title/stats), toolbar slot, board section, footer slot | Backlog | Empty board renders, 4 free + 4 foundation placeholders visible, 8 column placeholders visible, no overflow on 320px width. | |
-| T04 | Card DOM + CSS: face (rank/suit), back, empty slot; stable layout | Backlog | A 2-card stack renders overlapping correctly; empty slot looks right; card size respects `--cardW`/`--cardH`. | |
-| T05 | Card art: 4 suits × 13 ranks via inline `<svg defs>` + `<use>` (corner index + center pip) | Backlog | All 52 unique cards render distinctly; SVG has zero external refs; symbols visible on both themes. | |
-| T06 | Engine: 52-card model + `deckOf(seed)` via mulberry32 + `newState(id)` deal (7/7/7/7/6/6/6/6) | Backlog | `newState(1)` yields 8 columns with the right counts; same id → same cards in same order (deterministic assert). | |
+| T03 | App shell layout: header (title/stats), toolbar slot, board section, footer slot | Done | Empty board renders, 4 free + 4 foundation placeholders visible, 8 column placeholders visible, no overflow on 320px width. | `#app` full-viewport (100dvh) flex column w/ `env(safe-area-inset-*)` padding; header row w/ title+stats (tabular-nums); `#board` `flex:1;min-height:0;overflow-y:auto` centered; 8 `.col` card overlap 28% peek; overlay/confetti fixed `pointer-events:none`. |
+| T04 | Card DOM + CSS: face (rank/suit), back, empty slot; stable layout | Done | A 2-card stack renders overlapping correctly; empty slot looks right; card size respects `--cardW`/`--cardH`. | `.card` face/back at `--cardW/--cardH`, red/black suits; z-index 1..9 down stack; `.king-bottom`/`.select`/`.target`/`.dragging-src`/`.dragging` states. |
+| T05 | Card art: 4 suits × 13 ranks via inline `<svg defs>` + `<use>` (corner index + center pip) | Done | All 52 unique cards render distinctly; SVG has zero external refs; symbols visible on both themes. | `#s-S/#s-H/#s-D/#s-C` as `currentColor` `<symbol>`s in one `<defs>`; pip/corner use `<use>`; 0 external http refs. |
+| T06 | Engine: 52-card model + `deckOf(seed)` via mulberry32 + `newState(id)` deal (7/7/7/7/6/6/6/6) | Done | `newState(1)` yields 8 columns with the right counts; same id → same cards in same order (deterministic assert). | All Node asserts pass: counts `[7,7,7,7,6,6,6,6]`, deterministic same/diff, 52 unique ids, first cards 1→H-Q, 2→S-7, 3→H-3 (anchored PRD §10). |
 | T07 | Engine: `canMove(state, from)` returns only legal targets (col-descending, free-empty, foundation-suit+rank) | Backlog | 5 unit-style asserts pass: legal col move, legal foundation Ace, illegal suit-mix, illegal rank-skip, illegal multi-drop on foundation. | |
 | T08 | Engine: `applyMove(state, from, to)` returns a NEW state (immutably), updates moves++ and startMs first-move | Backlog | Round-trip: `state' = applyMove(s, f, t)` → `applyMove(state', t, f)` restores (when legal) and moves==original+2. | |
 | T09 | Render: `render(state)` paints board from state (full rebuild), preserves selection visuals, marks dragging src | Backlog | After each of 5 random moves the DOM matches `state`; an in-flight drag ghost is NOT reset by render. | |
