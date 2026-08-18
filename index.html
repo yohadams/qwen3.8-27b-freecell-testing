@@ -140,6 +140,77 @@
     .col .card + .slot {
       margin-top: calc(var(--cardH) * -0.72);
     }
+    .col .card { position: relative; }
+    .col .card:nth-child(1)  { z-index: 1; }
+    .col .card:nth-child(2)  { z-index: 2; }
+    .col .card:nth-child(3)  { z-index: 3; }
+    .col .card:nth-child(4)  { z-index: 4; }
+    .col .card:nth-child(5)  { z-index: 5; }
+    .col .card:nth-child(6)  { z-index: 6; }
+    .col .card:nth-child(7)  { z-index: 7; }
+    .col .card:nth-child(8)  { z-index: 8; }
+    .col .card:nth-child(n+9) { z-index: 9; }
+    /* Card */
+    .card {
+      width: var(--cardW);
+      height: var(--cardH);
+      border-radius: var(--radius);
+      background: var(--card-face);
+      border: 1px solid #0002;
+      box-shadow: var(--shadow);
+      position: relative;
+      flex: 0 0 auto;
+      color: var(--ink-black);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    .card[data-suit="H"], .card[data-suit="D"] { color: var(--ink-red); }
+    .card .corner {
+      position: absolute;
+      top: 3%;
+      left: 6%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+    }
+    .card .corner b.rank { font-size: calc(var(--cardW) * 0.26); font-weight: 700; }
+    .card .corner i.suit { font-style: normal; font-size: calc(var(--cardW) * 0.2); margin-top: 1px; }
+    .card .pip {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--cardW) * 0.5);
+      line-height: 1;
+    }
+    .card .pip svg { width: 60%; height: 60%; display: block; }
+    .card.back {
+      background:
+        repeating-linear-gradient(45deg, #0000 0 6px, #ffffff26 6px 8px),
+        linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #1a1408));
+      border-color: var(--accent);
+    }
+    .card.back .corner, .card.back .pip { visibility: hidden; }
+    .card.king-bottom { box-shadow: var(--shadow), inset 0 -2px 0 0 var(--accent); }
+    .card.select {
+      box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+      transform: translateY(-1px);
+    }
+    .card.target { box-shadow: 0 0 0 2px var(--accent), 0 0 10px 2px var(--accent), var(--shadow); animation: pulse 900ms var(--ease) infinite; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 2px var(--accent), 0 0 6px 1px var(--accent), var(--shadow); }
+      50%      { box-shadow: 0 0 0 2px var(--accent), 0 0 14px 4px var(--accent), var(--shadow); }
+    }
+    .card.dragging-src { opacity: 0.25; }
+    .card.dragging {
+      position: fixed;
+      z-index: 100;
+      box-shadow: 0 8px 24px #000a;
+      transition: none;
+    }
     /* [S5] Footer */
     #footer {
       min-height: 1.2em;
