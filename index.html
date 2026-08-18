@@ -337,7 +337,57 @@
         over: false
       };
     }
-    window.FC = Object.assign(window.FC || {}, { rankLetter, mulberry32, deckOf, newState });
+    /* [JS3] engine — canMove (legal targets) */
+    const FND_SUITS = ["S", "H", "D", "C"];
+    function numFree(state) {
+      let n = 0;
+      for (let i = 0; i < 4; i++) if (state.free[i] == null) n++;
+      return n;
+    }
+    function canMove(state, from) {
+      const to = [];
+      if (!from || !state) return { ok: false, stack: [], to: to };
+      let stack;
+      if (from.area === "col") {
+        const col = state.columns[from.idx];
+        if (!col || from.pos < 0 || from.pos >= col.length) return { ok: false, stack: [], to: to };
+        stack = col.slice(from.pos);
+      } else if (from.area === "free") {
+        const c = state.free[from.idx];
+        if (c == null) return { ok: false, stack: [], to: to };
+        stack = [c];
+      } else if (from.area === "fnd") {
+        const f = state.fnd[from.idx];
+        if (!f || !f.length) return { ok: false, stack: [], to: to };
+        const top = f[f.length - 1];
+        if (from.pos !== f.length - 1) return { ok: false, stack: [], to: to };
+        stack = [top];
+      } else return { ok: false, stack: [], to: to };
+      const bottom = stack[0];
+      const nf = numFree(state);
+      for (let i = 0; i < 8; i++) {
+        if (from.area === "col" && i === from.idx) continue;
+        if (stack.length > nf + 1) continue;
+        const tcol = state.columns[i];
+        if (!tcol || !tcol.length) continue;
+        const top = tcol[tcol.length - 1];
+        if (bottom.rank === top.rank - 1) to.push({ area: "col", idx: i });
+      }
+      for (let i = 0; i < 4; i++) {
+        if (from.area === "free" && i === from.idx) continue;
+        if (stack.length === 1 && state.free[i] == null) to.push({ area: "free", idx: i });
+      }
+      for (let i = 0; i < 4; i++) {
+        if (from.area === "fnd" && i === from.idx) continue;
+        if (stack.length !== 1) continue;
+        const f = state.fnd[i];
+        if (FND_SUITS[i] !== bottom.suit) continue;
+        if (bottom.rank !== f.length + 1) continue;
+        to.push({ area: "fnd", idx: i });
+      }
+      return { ok: true, stack: stack, to: to };
+    }
+    window.FC = Object.assign(window.FC || {}, { rankLetter, mulberry32, deckOf, newState, numFree, canMove });
   })();
   </script>
 </body>
