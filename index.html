@@ -175,8 +175,9 @@
       align-items: center;
       line-height: 1;
     }
-    .card .corner b.rank { font-size: calc(var(--cardW) * 0.26); font-weight: 700; }
-    .card .corner i.suit { font-style: normal; font-size: calc(var(--cardW) * 0.2); margin-top: 1px; }
+    .card .corner b.rank { font-size: calc(var(--cardW) * 0.26); font-weight: 700; letter-spacing: -0.5px; }
+    .card .corner i.suit { font-style: normal; font-size: calc(var(--cardW) * 0.2); margin-top: 1px; line-height: 0; }
+    .card .corner i.suit svg { width: calc(var(--cardW) * 0.22); height: calc(var(--cardW) * 0.22); display: block; }
     .card .pip {
       position: absolute;
       inset: 0;
@@ -186,7 +187,7 @@
       font-size: calc(var(--cardW) * 0.5);
       line-height: 1;
     }
-    .card .pip svg { width: 60%; height: 60%; display: block; }
+    .card .pip svg { width: 55%; height: 55%; display: block; }
     .card.back {
       background:
         repeating-linear-gradient(45deg, #0000 0 6px, #ffffff26 6px 8px),
@@ -225,7 +226,22 @@
     }
     [hidden] { display: none !important; }
   </style>
-  <svg id="symbols" hidden aria-hidden="true"></svg>
+  <svg id="symbols" hidden aria-hidden="true">
+    <defs>
+      <symbol id="s-S" viewBox="0 0 1 1">
+        <path fill="currentColor" d="M0.5 0.02C0.57 0.2 0.75 0.4 0.95 0.53 0.83 0.63 0.66 0.64 0.53 0.57 0.59 0.72 0.66 0.86 0.76 0.98 0.66 0.94 0.57 0.93 0.5 0.9 0.43 0.93 0.34 0.94 0.24 0.98 0.34 0.86 0.41 0.72 0.47 0.57 0.34 0.64 0.17 0.63 0.05 0.53 0.25 0.4 0.43 0.2 0.5 0.02Z"/>
+      </symbol>
+      <symbol id="s-H" viewBox="0 0 1 1">
+        <path fill="currentColor" d="M0.5 0.98 0.11 0.48A0.32 0.32 0 1 1 0.5 0.2A0.32 0.32 0 1 1 0.89 0.48Z"/>
+      </symbol>
+      <symbol id="s-D" viewBox="0 0 1 1">
+        <path fill="currentColor" d="M0.5 0.02 0.92 0.5 0.5 0.98 0.08 0.5Z"/>
+      </symbol>
+      <symbol id="s-C" viewBox="0 0 1 1">
+        <path fill="currentColor" d="M0.5 0.04A0.19 0.19 0 1 1 0.32 0.23 0.19 0.19 0 1 1 0.5 0.41 0.19 0.19 0 1 1 0.68 0.23 0.19 0.19 0 1 1 0.5 0.04ZM0.5 0.41 0.72 0.98H0.28Z"/>
+      </symbol>
+    </defs>
+  </svg>
 </head>
 <body>
   <noscript>
