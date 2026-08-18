@@ -209,6 +209,19 @@
       50%      { box-shadow: 0 0 0 2px var(--accent), 0 0 14px 4px var(--accent), var(--shadow); }
     }
     .card.dragging-src { opacity: 0.25; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .card.shake, .slot.shake { animation: shake 260ms var(--ease); }
+    .slot.target {
+      border-style: solid;
+      border-color: var(--accent);
+      animation: pulse 900ms var(--ease) infinite;
+    }
     .card.dragging {
       position: fixed;
       z-index: 100;
@@ -487,7 +500,9 @@
       const pile = PILE_EL[t.area] && PILE_EL[t.area](t.idx);
       if (!pile) return null;
       const cards = pile.querySelectorAll(":scope > .card");
-      return cards.length ? cards[cards.length - 1] : null;
+      if (cards.length) return cards[cards.length - 1];
+      const empties = pile.querySelectorAll(":scope > .slot");
+      return empties.length ? empties[empties.length - 1] : pile;
     }
     function clearPile(el) {
       el.querySelectorAll(":scope > .card, :scope > .fnd-ghost, :scope > .slot.empty").forEach(n => n.remove());
@@ -548,14 +563,7 @@
         }
       }
       /* restore selection + target visuals on the new DOM */
-      if (selection) {
-        const selNode = board.querySelector('.card[data-card-id="' + selection.card + '"]');
-        if (selNode) selNode.classList.add("select");
-        for (const t of selection.targets) {
-          const n = targetElFor(t);
-          if (n) n.classList.add("target");
-        }
-      }
+      if (state) markSelection(state);
       /* stats */
       const t = document.getElementById("stat-time");
       const m = document.getElementById("stat-moves");
@@ -566,9 +574,191 @@
       /* re-attach lifted drag ghosts so an in-flight drag is not reset */
       for (const el of dragNodes) board.appendChild(el);
     }
+    /* [JS6] interactions — tap-to-select + tap-to-move */
+    const boardEl = document.getElementById("board");
+    const DEBOUNCE_MS = 120;
+    let lastTap = 0;
+    function play(name) {
+      if (typeof window.FCplay === "function") {
+        try { window.FCplay(name); } catch (e) { /* sound lands in T19 */ }
+      }
+    }
+    function shakeEl(el) {
+      if (!el) return;
+      el.classList.remove("shake");
+      void el.offsetWidth;
+      el.classList.add("shake");
+      const off = () => { el.classList.remove("shake"); el.removeEventListener("animationend", off); };
+      el.addEventListener("animationend", off);
+    }
+    function pileOf(el) {
+      let node = el;
+      while (node && node !== document.body) {
+        if (node instanceof Element && node.dataset && node.dataset.pile) {
+          const parts = String(node.dataset.pile).split("-");
+          if (parts.length === 2 && (parts[0] === "col" || parts[0] === "free" || parts[0] === "fnd")) {
+            return { area: parts[0], idx: Number(parts[1]) };
+          }
+        }
+        node = node.parentElement;
+      }
+      return null;
+    }
+    function cardOf(el) {
+      let node = el;
+      while (node && node !== document.body) {
+        if (node instanceof Element && node.classList && node.classList.contains("card")) return node;
+        node = node.parentElement;
+      }
+      return null;
+    }
+    function locate(rawCard, pile) {
+      if (!rawCard || !pile) return null;
+      const state = FC_STATE;
+      if (!state) return null;
+      if (pile.area === "free") {
+        if (state.free[pile.idx] == null) return null;
+        return { area: "free", idx: pile.idx };
+      }
+      if (pile.area === "fnd") {
+        const f = state.fnd[pile.idx];
+        const len = f ? f.length : 0;
+        if (!len) return null;
+        const last = f[len - 1];
+        if (rawCard.dataset.cardId !== last.id) return null;
+        return { area: "fnd", idx: pile.idx, pos: len - 1 };
+      }
+      if (pile.area === "col") {
+        const col = state.columns[pile.idx];
+        if (!col || !col.length) return null;
+        const tapped = Number(rawCard.dataset.pos);
+        let pos = Math.max(0, Math.min(tapped, col.length - 1));
+        const limit = numFree(state) + 1;
+        while (pos > 0) {
+          const len = col.length - (pos - 1);
+          if (len > limit) break;
+          let valid = true;
+          for (let k = pos; k > 0; k--) {
+            const a = col[k], b = col[k - 1];
+            if (a.suit === b.suit || b.rank !== a.rank - 1) { valid = false; break; }
+          }
+          if (!valid) break;
+          pos--;
+        }
+        return { area: "col", idx: pile.idx, pos: pos };
+      }
+      return null;
+    }
+    function nodeForFrom(state, from) {
+      if (!boardEl) return null;
+      if (from.area === "col") {
+        const pile = boardEl.querySelector('[data-pile="col-' + from.idx + '"]');
+        return pile ? pile.querySelector('.card[data-pos="' + from.pos + '"]') : null;
+      }
+      if (from.area === "free") {
+        const pile = boardEl.querySelector('[data-pile="free-' + from.idx + '"]');
+        return pile ? pile.querySelector(":scope > .card") : null;
+      }
+      if (from.area === "fnd") {
+        const pile = boardEl.querySelector('[data-pile="fnd-' + from.idx + '"]');
+        if (!pile) return null;
+        const cards = pile.querySelectorAll(":scope > .card");
+        return cards.length ? cards[cards.length - 1] : null;
+      }
+      return null;
+    }
+    function selectVisual(state, from) {
+      if (!boardEl) return;
+      let els = [];
+      if (from.area === "col") {
+        const col = state.columns[from.idx];
+        if (col) {
+          for (let p = from.pos; p < col.length; p++) {
+            const el = boardEl.querySelector('[data-pile="col-' + from.idx + '"] .card[data-pos="' + p + '"]');
+            if (el) els.push(el);
+          }
+        }
+      } else {
+        const el = nodeForFrom(state, from);
+        if (el) els.push(el);
+      }
+      return els;
+    }
+    function markSelection(state) {
+      if (!boardEl) return;
+      boardEl.querySelectorAll(".card.select, .card.target, .slot.target").forEach(n => n.classList.remove("select", "target"));
+      if (!selection || !FC_STATE) return;
+      for (const el of selectVisual(FC_STATE, selection.from)) el.classList.add("select");
+      for (const t of selection.targets) {
+        const el = targetElFor(t);
+        if (el) el.classList.add("target");
+      }
+    }
+    function doMove(state, from, to, targetEl) {
+      let ns;
+      try {
+        ns = applyMove(state, from, to);
+      } catch (e) {
+        play("invalid");
+        shakeEl(targetEl || nodeForFrom(state, from));
+        return null;
+      }
+      FC_STATE = ns;
+      selection = null;
+      play(to.area === "fnd" ? "foundation" : "move");
+      render(ns);
+      if (ns.over && typeof window.FCwin === "function") {
+        try { window.FCwin(ns); } catch (e) { /* T18 */ }
+      }
+      if (typeof window.FCsave === "function") {
+        try { window.FCsave(ns); } catch (e) { /* T22 */ }
+      }
+      return ns;
+    }
+    function onBoardClick(ev) {
+      if (!boardEl || !boardEl.contains(ev.target)) return;
+      const now = Date.now();
+      if (now - lastTap < DEBOUNCE_MS) return;
+      lastTap = now;
+      const state = FC_STATE;
+      if (!state || state.over) return;
+      const tappedCard = cardOf(ev.target);
+      const pile = pileOf(tappedCard || ev.target);
+      if (!pile) return;
+      if (selection) {
+        const isTarget = selection.targets.some(x => x.area === pile.area && x.idx === pile.idx);
+        if (isTarget) {
+          doMove(state, selection.from, { area: pile.area, idx: pile.idx }, tappedCard);
+          return;
+        }
+        const isSource = selection.from.area === pile.area && selection.from.idx === pile.idx
+          && (!tappedCard || selection.from.area !== "col" || Number(tappedCard.dataset.pos) >= selection.from.pos);
+        if (isSource) {
+          selection = null;
+          render(state);
+          return;
+        }
+        selection = null;
+        play("invalid");
+        shakeEl(tappedCard || targetElFor({ area: pile.area, idx: pile.idx }));
+        render(state);
+        return;
+      }
+      if (tappedCard) {
+        const from = locate(tappedCard, pile);
+        if (from) {
+          const cm = canMove(state, from);
+          selection = { card: cm.ok && cm.stack.length ? cm.stack[0].id : null, from: from, targets: (cm.ok ? cm.to : []).slice() };
+          play("ui");
+          render(state);
+          return;
+        }
+      }
+    }
+    boardEl.addEventListener("click", onBoardClick);
     window.FC = Object.assign(window.FC || {}, {
       rankLetter, mulberry32, deckOf, newState, numFree, canMove, isWon, applyMove,
-      render, selectCard, clearSelection,
+      render, selectCard, clearSelection, markSelection, locate, doMove,
       get state() { return FC_STATE; },
       set state(v) { FC_STATE = v; }
     });
