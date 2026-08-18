@@ -574,10 +574,13 @@
       /* re-attach lifted drag ghosts so an in-flight drag is not reset */
       for (const el of dragNodes) board.appendChild(el);
     }
-    /* [JS6] interactions — tap-to-select + tap-to-move */
+    /* [JS6] interactions — tap-to-select + tap-to-move + double-tap auto-place */
     const boardEl = document.getElementById("board");
     const DEBOUNCE_MS = 120;
-    let lastTap = 0;
+    const DBL_MS = 350;
+    const DBL_PX = 20;
+    let lastTap = null;
+    let lastAuto = null;
     function play(name) {
       if (typeof window.FCplay === "function") {
         try { window.FCplay(name); } catch (e) { /* sound lands in T19 */ }
@@ -694,6 +697,62 @@
         if (el) el.classList.add("target");
       }
     }
+    /* best legal column target for a SINGLE card: lowest destination rank first,
+       tie -> nearest column (by |target - source|). */
+    function bestColumnTarget(state, from, targets) {
+      let best = null, bestRank = Infinity, bestDist = Infinity;
+      for (const t of targets) {
+        if (t.area !== "col") continue;
+        const col = state.columns[t.idx];
+        if (!col || !col.length) continue;
+        const destRank = col[col.length - 1].rank;
+        const dist = Math.abs(t.idx - (from.idx || 0));
+        if (destRank < bestRank || (destRank === bestRank && dist < bestDist)) {
+          best = t; bestRank = destRank; bestDist = dist;
+        }
+      }
+      return best;
+    }
+    /* double-tap auto-place (PRD §6.1):
+       1. if this card was JUST auto-placed onto a foundation and is now a
+          foundation top, prefer returning it to the column it came from.
+       2. else: foundation (if legal) > best legal column > free cell > invalid. */
+    function autoPlace(state, from, tappedEl) {
+      let card = null;
+      if (from.area === "free") card = state.free[from.idx];
+      else if (from.area === "fnd") { const f = state.fnd[from.idx]; card = f && f[f.length - 1]; }
+      else { const c = state.columns[from.idx]; card = c && c[from.pos]; }
+      if (!card) return null;
+      /* undo: the same card was just auto-placed there (e.g. by the previous
+         double-tap) and it is now sitting on a foundation top; return it to
+         the column it was taken from, if that is legal. */
+      if (lastAuto && lastAuto.card === card.id && from.area === "fnd") {
+        const origin = lastAuto.origin;
+        const cmFrom = canMove(state, from);
+        const legal = !!(cmFrom.ok && (cmFrom.to || []).some(t => t.area === origin.area && t.idx === origin.idx));
+        if (legal) {
+          lastAuto = null;
+          return { from: from, to: { area: origin.area, idx: origin.idx } };
+        }
+      }
+      const cm = canMove(state, from);
+      const to = (cm.ok ? cm.to : []).slice();
+      let pick = to.find(t => t.area === "fnd") || null;
+      if (!pick) pick = bestColumnTarget(state, from, to);
+      if (!pick) pick = to.find(t => t.area === "free") || null;
+      if (!pick) {
+        lastAuto = null;
+        play("invalid");
+        shakeEl(tappedEl || nodeForFrom(state, from));
+        return null;
+      }
+      if (pick.area === "fnd") {
+        lastAuto = { card: card.id, origin: { area: from.area, idx: from.idx, pos: from.pos } };
+      } else {
+        lastAuto = null;
+      }
+      return { from: from, to: pick };
+    }
     function doMove(state, from, to, targetEl) {
       let ns;
       try {
@@ -718,11 +777,31 @@
     function onBoardClick(ev) {
       if (!boardEl || !boardEl.contains(ev.target)) return;
       const now = Date.now();
-      if (now - lastTap < DEBOUNCE_MS) return;
-      lastTap = now;
+      if (lastTap && now - lastTap.t < DEBOUNCE_MS) return;
+      const tappedCard = cardOf(ev.target);
+      /* double-tap: two taps within 350ms, start points within 20px, same card. */
+      const dbl = !!(lastTap && tappedCard
+        && now - lastTap.t < DBL_MS
+        && Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) <= DBL_PX
+        && lastTap.card === tappedCard);
+      lastTap = { t: now, x: ev.clientX, y: ev.clientY, card: tappedCard };
+      if (dbl) {
+        const state = FC_STATE;
+        if (!state || state.over) return;
+        const pile = pileOf(tappedCard);
+        const from = locate(tappedCard, pile);
+        if (!from) return;
+        const plan = autoPlace(state, from, tappedCard);
+        if (plan) {
+          const ns = doMove(state, plan.from, plan.to, tappedCard);
+          return; /* doMove renders/saves + clears selection; failure already shook */
+        }
+        selection = null;
+        render(state);
+        return; /* autoPlace already shook + played invalid */
+      }
       const state = FC_STATE;
       if (!state || state.over) return;
-      const tappedCard = cardOf(ev.target);
       const pile = pileOf(tappedCard || ev.target);
       if (!pile) return;
       if (selection) {
