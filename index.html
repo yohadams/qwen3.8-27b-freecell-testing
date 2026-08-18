@@ -387,7 +387,33 @@
       }
       return { ok: true, stack: stack, to: to };
     }
-    window.FC = Object.assign(window.FC || {}, { rankLetter, mulberry32, deckOf, newState, numFree, canMove });
+    /* [JS3] engine — applyMove (immutable) + isWon */
+    function isWon(state) {
+      for (let i = 0; i < 4; i++) if (!state.fnd[i] || state.fnd[i].length !== 13) return false;
+      for (let i = 0; i < 8; i++) if (state.columns[i] && state.columns[i].length !== 0) return false;
+      for (let i = 0; i < 4; i++) if (state.free[i] == null) continue;
+      return true;
+    }
+    function applyMove(state, from, to) {
+      const cm = canMove(state, from);
+      if (!cm.ok) throw new Error("applyMove: source has no legal stack");
+      const key = t => t.area + ":" + t.idx;
+      if (!cm.to.some(t => key(t) === key(to))) throw new Error("applyMove: illegal target");
+      const s = (typeof structuredClone === "function")
+        ? structuredClone(state)
+        : JSON.parse(JSON.stringify(state));
+      if (from.area === "col") s.columns[from.idx].splice(from.pos);
+      else if (from.area === "free") s.free[from.idx] = null;
+      else if (from.area === "fnd") s.fnd[from.idx].pop();
+      if (to.area === "col") s.columns[to.idx] = s.columns[to.idx].concat(cm.stack);
+      else if (to.area === "free") s.free[to.idx] = cm.stack[0];
+      else if (to.area === "fnd") s.fnd[to.idx].push(cm.stack[0]);
+      s.moves++;
+      if (s.startMs === 0) s.startMs = Date.now();
+      s.over = isWon(s);
+      return s;
+    }
+    window.FC = Object.assign(window.FC || {}, { rankLetter, mulberry32, deckOf, newState, numFree, canMove, isWon, applyMove });
   })();
   </script>
 </body>
