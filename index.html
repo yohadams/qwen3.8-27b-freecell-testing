@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b3d2e">
+  <title>FreeCell</title>
+  <style>
+    /* [S1] Design tokens — placeholders; wired properly in T02 */
+    :root {
+      --felt: #0b3d2e;
+      --accent: #d4af37;
+      --cardW: clamp(40px, 11.5vw, 64px);
+      --cardH: calc(var(--cardW) * 1.4);
+      --gap: clamp(6px, 1.4vw, 10px);
+      --radius: 6px;
+    }
+    /* [S2] Reset + base typography */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: var(--felt);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* [S3] App shell layout */
+    #app {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: clamp(8px, 2vw, 16px);
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+      min-height: 100vh;
+    }
+    #header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--gap);
+    }
+    #header h1 { font-size: clamp(18px, 4vw, 24px); color: var(--accent); }
+    #stats {
+      display: flex;
+      gap: calc(var(--gap) * 2);
+      font-size: clamp(11px, 3vw, 14px);
+      font-variant-numeric: tabular-nums;
+    }
+    #stats .stat { color: #fff; opacity: 0.9; }
+    #toolbar { display: flex; gap: var(--gap); flex-wrap: wrap; min-height: 0; }
+    /* [S4] Board + slots */
+    #board { display: flex; flex-direction: column; gap: var(--gap); flex: 1; }
+    #top-row {
+      display: flex;
+      gap: var(--gap);
+      align-items: flex-start;
+    }
+    #top-row .divider {
+      flex: 0 0 auto;
+      width: 1px;
+      align-self: stretch;
+      background: #ffffff30;
+      margin: 0 2px;
+    }
+    .slot {
+      width: var(--cardW);
+      height: var(--cardH);
+      border: 1px dashed #ffffff40;
+      border-radius: var(--radius);
+      flex: 0 0 auto;
+    }
+    #columns {
+      display: flex;
+      gap: var(--gap);
+      justify-content: space-between;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    /* [S5] Footer */
+    #footer {
+      min-height: 1.2em;
+      font-size: clamp(11px, 3vw, 13px);
+      opacity: 0.8;
+    }
+    [hidden] { display: none !important; }
+  </style>
+  <svg id="symbols" hidden aria-hidden="true"></svg>
+</head>
+<body>
+  <noscript>
+    <p style="padding:16px;text-align:center">FreeCell requires JavaScript. Please enable it and reload the page.</p>
+  </noscript>
+  <main id="app">
+    <header id="header">
+      <h1>FreeCell</h1>
+      <div id="stats">
+        <span class="stat">Time <span id="stat-time">00:00</span></span>
+        <span class="stat">Moves <span id="stat-moves">0</span></span>
+        <span class="stat">Score <span id="stat-score">0</span></span>
+        <span class="stat">Best <span id="stat-best">0</span></span>
+      </div>
+    </header>
+    <div id="toolbar"></div>
+    <section id="board">
+      <div id="top-row">
+        <div class="slot free"></div>
+        <div class="slot free"></div>
+        <div class="slot free"></div>
+        <div class="slot free"></div>
+        <div class="divider"></div>
+        <div class="slot foundation"></div>
+        <div class="slot foundation"></div>
+        <div class="slot foundation"></div>
+        <div class="slot foundation"></div>
+      </div>
+      <div id="columns">
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+        <div class="col"><div class="slot empty"></div></div>
+      </div>
+    </section>
+    <footer id="footer"></footer>
+  </main>
+  <div id="overlay" hidden></div>
+  <div id="confetti" hidden></div>
+  <script></script>
+</body>
+</html>
