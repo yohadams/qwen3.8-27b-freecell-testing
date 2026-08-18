@@ -150,6 +150,9 @@
     .col .card:nth-child(7)  { z-index: 7; }
     .col .card:nth-child(8)  { z-index: 8; }
     .col .card:nth-child(n+9) { z-index: 9; }
+    .topslot { position: relative; flex: 0 0 auto; width: var(--cardW); height: var(--cardH); }
+    .topslot.foundation .card + .card { margin-top: calc(var(--cardH) * -0.72); }
+    .topslot .card { position: relative; z-index: 1; }
     /* Card */
     .card {
       width: var(--cardW);
@@ -212,6 +215,20 @@
       box-shadow: 0 8px 24px #000a;
       transition: none;
     }
+    .fnd-ghost {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .fnd-ghost b.rank { font-size: calc(var(--cardW) * 0.3); font-weight: 700; }
+    .fnd-ghost i.suit { line-height: 0; }
+    .fnd-ghost i.suit svg { width: calc(var(--cardW) * 0.26); height: calc(var(--cardW) * 0.26); display: block; }
     /* [S5] Footer */
     #footer {
       min-height: 1.2em;
@@ -260,25 +277,25 @@
     <div id="toolbar"></div>
     <section id="board">
       <div id="top-row">
-        <div class="slot free"></div>
-        <div class="slot free"></div>
-        <div class="slot free"></div>
-        <div class="slot free"></div>
+        <div class="topslot free" data-pile="free-0"></div>
+        <div class="topslot free" data-pile="free-1"></div>
+        <div class="topslot free" data-pile="free-2"></div>
+        <div class="topslot free" data-pile="free-3"></div>
         <div class="divider"></div>
-        <div class="slot foundation"></div>
-        <div class="slot foundation"></div>
-        <div class="slot foundation"></div>
-        <div class="slot foundation"></div>
+        <div class="topslot foundation" data-pile="fnd-0"></div>
+        <div class="topslot foundation" data-pile="fnd-1"></div>
+        <div class="topslot foundation" data-pile="fnd-2"></div>
+        <div class="topslot foundation" data-pile="fnd-3"></div>
       </div>
       <div id="columns">
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
-        <div class="col"><div class="slot empty"></div></div>
+        <div class="col" data-pile="col-0"></div>
+        <div class="col" data-pile="col-1"></div>
+        <div class="col" data-pile="col-2"></div>
+        <div class="col" data-pile="col-3"></div>
+        <div class="col" data-pile="col-4"></div>
+        <div class="col" data-pile="col-5"></div>
+        <div class="col" data-pile="col-6"></div>
+        <div class="col" data-pile="col-7"></div>
       </div>
     </section>
     <footer id="footer"></footer>
@@ -413,7 +430,148 @@
       s.over = isWon(s);
       return s;
     }
-    window.FC = Object.assign(window.FC || {}, { rankLetter, mulberry32, deckOf, newState, numFree, canMove, isWon, applyMove });
+    /* [JS5] render — state → DOM (full rebuild, must not disturb .dragging nodes) */
+    const RANK = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+    const SVGNS = "http://www.w3.org/2000/svg";
+    const XHREFNS = "http://www.w3.org/1999/xlink";
+    let FC_STATE = null;
+    let selection = null;
+    function fmtClock(ms) {
+      const s = Math.floor(ms / 1000) % 1000;
+      return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    }
+    function makeSuitUse(suit) {
+      const u = document.createElementNS(SVGNS, "use");
+      u.setAttribute("href", "#s-" + suit);
+      u.setAttributeNS(XHREFNS, "xlink:href", "#s-" + suit);
+      return u;
+    }
+    function makeCard(card, area, pos, len) {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.dataset.cardId = card.id;
+      el.dataset.suit = card.suit;
+      el.dataset.rank = card.rank;
+      el.dataset.area = area;
+      el.dataset.pos = pos;
+      if (area === "col" && pos === 0 && card.rank === 13) el.classList.add("king-bottom");
+      if (area === "fnd" && pos === len - 1) el.classList.add("active");
+      if (selection && selection.card === card.id) el.classList.add("select");
+      const corner = document.createElement("span");
+      corner.className = "corner";
+      const r = document.createElement("b");
+      r.className = "rank";
+      r.textContent = RANK[card.rank];
+      const si = document.createElement("i");
+      si.className = "suit";
+      si.appendChild(makeSuitUse(card.suit));
+      corner.appendChild(r);
+      corner.appendChild(si);
+      el.appendChild(corner);
+      const pip = document.createElement("span");
+      pip.className = "pip";
+      pip.appendChild(makeSuitUse(card.suit));
+      el.appendChild(pip);
+      return el;
+    }
+    function selectCard(card, from, targetPiles) {
+      selection = { card: card.id, from: from, targets: (targetPiles || []).slice() };
+    }
+    function clearSelection() { selection = null; }
+    const PILE_EL = {
+      col: i => document.querySelector('[data-pile="col-' + i + '"]'),
+      free: i => document.querySelector('[data-pile="free-' + i + '"]'),
+      fnd: i => document.querySelector('[data-pile="fnd-' + i + '"]')
+    };
+    function targetElFor(t) {
+      const pile = PILE_EL[t.area] && PILE_EL[t.area](t.idx);
+      if (!pile) return null;
+      const cards = pile.querySelectorAll(":scope > .card");
+      return cards.length ? cards[cards.length - 1] : null;
+    }
+    function clearPile(el) {
+      el.querySelectorAll(":scope > .card, :scope > .fnd-ghost, :scope > .slot.empty").forEach(n => n.remove());
+    }
+    function render(state) {
+      if (!state) return;
+      const board = document.getElementById("board");
+      if (!board) return;
+      /* lift in-flight drag ghosts out of the rebuilt piles so the rebuild
+         cannot reset them; re-attached at the end of the same frame */
+      const dragNodes = Array.from(board.querySelectorAll(".card.dragging"));
+      dragNodes.forEach(el => el.remove());
+      /* free cells (filled → .card, empty → .slot.empty) */
+      for (let i = 0; i < 4; i++) {
+        const slot = board.querySelector('[data-pile="free-' + i + '"]');
+        if (!slot) continue;
+        clearPile(slot);
+        const card = state.free[i];
+        if (card) slot.appendChild(makeCard(card, "free", 0, 1));
+        else {
+          const es = document.createElement("div");
+          es.className = "slot empty";
+          slot.appendChild(es);
+        }
+      }
+      /* foundations (bottom→top, top .active, ghost of next expected rank) */
+      for (let i = 0; i < 4; i++) {
+        const slot = board.querySelector('[data-pile="fnd-' + i + '"]');
+        if (!slot) continue;
+        clearPile(slot);
+        const stack = state.fnd[i];
+        for (let p = 0; p < stack.length; p++) slot.appendChild(makeCard(stack[p], "fnd", p, stack.length));
+        if (!stack.length || stack.length >= 13) continue;
+        const nextRank = stack.length + 1;
+        const ghost = document.createElement("div");
+        ghost.className = "fnd-ghost";
+        const gr = document.createElement("b");
+        gr.className = "rank";
+        gr.textContent = RANK[nextRank];
+        const gi = document.createElement("i");
+        gi.className = "suit";
+        gi.appendChild(makeSuitUse(FND_SUITS[i]));
+        ghost.appendChild(gr);
+        ghost.appendChild(gi);
+        slot.appendChild(ghost);
+      }
+      /* columns (bottom→top, .king-bottom when bottom rank 13) */
+      for (let i = 0; i < 8; i++) {
+        const col = board.querySelector('[data-pile="col-' + i + '"]');
+        if (!col) continue;
+        clearPile(col);
+        const stack = state.columns[i];
+        for (let p = 0; p < stack.length; p++) col.appendChild(makeCard(stack[p], "col", p, stack.length));
+        if (!stack.length) {
+          const es = document.createElement("div");
+          es.className = "slot empty";
+          col.appendChild(es);
+        }
+      }
+      /* restore selection + target visuals on the new DOM */
+      if (selection) {
+        const selNode = board.querySelector('.card[data-card-id="' + selection.card + '"]');
+        if (selNode) selNode.classList.add("select");
+        for (const t of selection.targets) {
+          const n = targetElFor(t);
+          if (n) n.classList.add("target");
+        }
+      }
+      /* stats */
+      const t = document.getElementById("stat-time");
+      const m = document.getElementById("stat-moves");
+      const sc = document.getElementById("stat-score");
+      if (t) t.textContent = state.startMs ? fmtClock(Date.now() - state.startMs) : "00:00";
+      if (m) m.textContent = String(state.moves);
+      if (sc) sc.textContent = "0";
+      /* re-attach lifted drag ghosts so an in-flight drag is not reset */
+      for (const el of dragNodes) board.appendChild(el);
+    }
+    window.FC = Object.assign(window.FC || {}, {
+      rankLetter, mulberry32, deckOf, newState, numFree, canMove, isWon, applyMove,
+      render, selectCard, clearSelection,
+      get state() { return FC_STATE; },
+      set state(v) { FC_STATE = v; }
+    });
   })();
   </script>
 </body>
