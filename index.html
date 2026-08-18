@@ -53,13 +53,20 @@
     }
     /* [S3] App shell layout */
     #app {
+      width: 100%;
       max-width: 900px;
       margin: 0 auto;
-      padding: clamp(8px, 2vw, 16px);
+      padding:
+        calc(clamp(8px, 2vw, 16px) + env(safe-area-inset-top))
+        calc(clamp(8px, 2vw, 16px) + env(safe-area-inset-right))
+        calc(clamp(8px, 2vw, 16px) + env(safe-area-inset-bottom))
+        calc(clamp(8px, 2vw, 16px) + env(safe-area-inset-left));
       display: flex;
       flex-direction: column;
       gap: var(--gap);
-      min-height: 100vh;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
     }
     #header {
       display: flex;
@@ -76,16 +83,29 @@
       font-variant-numeric: tabular-nums;
     }
     #stats .stat { color: var(--ink); opacity: 0.9; }
+    .stat span { margin-left: 0.3em; min-width: 3ch; display: inline-block; }
     #toolbar { display: flex; gap: var(--gap); flex-wrap: wrap; min-height: 0; }
     /* [S4] Board + slots */
-    #board { display: flex; flex-direction: column; gap: var(--gap); flex: 1; }
+    #board {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+      flex: 1 1 auto;
+      min-height: 0;
+      max-width: 100%;
+      margin-inline: auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
     #top-row {
       display: flex;
       gap: var(--gap);
       align-items: flex-start;
+      justify-content: center;
+      flex: 0 0 auto;
     }
     #top-row .divider {
-      flex: 0 0 auto;
+      flex: 0 0 1px;
       width: 1px;
       align-self: stretch;
       background: var(--slot);
@@ -102,17 +122,35 @@
       display: flex;
       gap: var(--gap);
       justify-content: space-between;
+      align-items: flex-start;
     }
     .col {
       display: flex;
       flex-direction: column;
-      gap: 0;
+      width: var(--cardW);
+      align-self: flex-start;
+    }
+    .col .slot,
+    .col .card {
+      margin-top: 0;
+    }
+    .col .slot + .slot,
+    .col .card + .card,
+    .col .slot + .card,
+    .col .card + .slot {
+      margin-top: calc(var(--cardH) * -0.72);
     }
     /* [S5] Footer */
     #footer {
       min-height: 1.2em;
       font-size: clamp(11px, 3vw, 13px);
       opacity: 0.8;
+    }
+    /* [S6] Fixed overlay + confetti */
+    #overlay, #confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
     }
     [hidden] { display: none !important; }
   </style>
